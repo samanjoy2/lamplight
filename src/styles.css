@@ -24,6 +24,11 @@
   background: var(--bg);
   color-scheme: dark;
 }
+/* Windows swaps the blur for a plain, sometimes light, grey when a window is
+   not in use or transparency is turned off, so the tint has to be stronger. */
+.windows {
+  --bg: rgba(24, 24, 30, 0.72);
+}
 /* A Mac window without a title bar has no round corners of its own. */
 .mac.panel-window {
   height: 100%;

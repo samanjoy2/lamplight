@@ -153,7 +153,6 @@ pub fn show_settings(app: &AppHandle, add: bool) {
             .inner_size(420.0, 660.0)
             .theme(Some(tauri::Theme::Dark))
             .transparent(true)
-            .effects(glass)
             .resizable(false)
             .maximizable(false)
             .center();
@@ -164,6 +163,11 @@ pub fn show_settings(app: &AppHandle, add: bool) {
         let window = window
             .title_bar_style(tauri::TitleBarStyle::Overlay)
             .hidden_title(true);
-        let _ = window.build();
+        if let Ok(window) = window.build() {
+            // In this order, or a light Windows theme makes the glass light.
+            let _ = window.set_theme(Some(tauri::Theme::Dark));
+            let _ = window.set_effects(glass);
+            let _ = window.set_focus();
+        }
     });
 }

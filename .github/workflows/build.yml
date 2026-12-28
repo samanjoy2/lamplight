@@ -75,6 +75,7 @@ jobs:
           pattern: Lamplight-*
           merge-multiple: true
           path: files
-      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Lamplight ${GITHUB_REF_NAME#v}" --generate-notes
+      # A release that was already made by hand is left as it is.
+      - run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" || gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Lamplight ${GITHUB_REF_NAME#v}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

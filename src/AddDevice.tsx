@@ -5,6 +5,7 @@ import * as api from "./api";
 import type { Failure, Found, Home } from "./api";
 import { BackIcon, DeviceIcon } from "./icons";
 import { LoginFields } from "./LoginFields";
+import { words } from "./platform";
 import { settle } from "./springs";
 import { Trouble } from "./Trouble";
 
@@ -102,11 +103,7 @@ export function AddDevice({ home, onDone }: Props) {
           </motion.div>
         ))}
         {!found.length && (
-          <p className="none">
-            {searching
-              ? "Looking for bulbs, light strips and plugs…"
-              : "Nothing found. Check that the device has power and is on this Wi-Fi."}
-          </p>
+          <p className="none">{searching ? "Looking for bulbs, light strips and plugs…" : words.nothing}</p>
         )}
       </div>
       {failure && <Trouble failure={failure} />}

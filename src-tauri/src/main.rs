@@ -194,6 +194,10 @@ fn main() {
         ))
         .manage(windows::PanelState::default())
         .setup(|app| {
+            // In the menu bar only, not in the Dock.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
             let app = app.handle();
             let store = Store {
                 service: "Lamplight",
