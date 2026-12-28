@@ -213,7 +213,7 @@ impl Modes {
     /// Returns when the picture is on the desktop. The system changes it a
     /// moment after it was asked to, and forgets a change that came too soon
     /// after another.
-    fn put(&self, path: &str) {
+    fn put(path: &str) {
         for _ in 0..3 {
             desktop::set_picture(path);
             for _ in 0..15 {
@@ -225,10 +225,16 @@ impl Modes {
         }
     }
 
-    /// Puts the user's own wallpaper back in place of `ours`. Windows forgets
-    /// the picture if the slideshow starts right after it, so each step waits
-    /// for the one before.
+    /// Puts the user's own wallpaper back in place of `ours`, one step at a
+    /// time, as Windows changes the wallpaper a moment after it was asked to.
     fn put_back(original: &Original, ours: &str) {
+        // A slideshow that finds no picture falls back to the last one that
+        // was set for all monitors, which must not be ours.
+        if !original.slideshow.is_empty()
+            && let Some((_, own)) = original.pictures.iter().find(|(_, path)| !path.is_empty())
+        {
+            Self::put(own);
+        }
         let shows_ours = |now: &Original| {
             now.pictures
                 .iter()
@@ -306,7 +312,7 @@ impl Modes {
                     if original.is_some() {
                         picture = Some(path.clone());
                         keep(&original, &picture, original_look);
-                        self.put(&path);
+                        Self::put(&path);
                     }
                 }
             }
