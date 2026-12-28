@@ -113,6 +113,13 @@ unsafe fn start_slideshow(desktop: &IDesktopWallpaper, original: &Original) -> R
     }
 }
 
+pub fn next_slide() {
+    let _com = Com::start();
+    if let Ok(desktop) = desktop() {
+        let _ = unsafe { desktop.AdvanceSlideshow(PCWSTR::null(), DSD_FORWARD) };
+    }
+}
+
 pub fn set_picture(path: &str) -> bool {
     let _com = Com::start();
     let set = || unsafe {

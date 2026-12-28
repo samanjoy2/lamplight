@@ -108,6 +108,7 @@ fn defaults() -> Saved {
 pub struct Modes {
     folder: PathBuf,
     saved: Mutex<Saved>,
+    dressing: Mutex<()>,
 }
 
 impl Modes {
@@ -119,6 +120,7 @@ impl Modes {
         Self {
             folder,
             saved: Mutex::new(saved),
+            dressing: Mutex::new(()),
         }
     }
 
@@ -223,33 +225,76 @@ impl Modes {
         }
     }
 
+    /// Puts the user's own wallpaper back, and returns when `ours` is gone.
+    fn put_back(original: &Original, ours: &str) {
+        let shows_ours = |now: &Original| {
+            now.pictures
+                .iter()
+                .any(|(_, picture)| picture.eq_ignore_ascii_case(ours))
+        };
+        for _ in 0..3 {
+            desktop::restore(original);
+            if shows_ours(original) {
+                return;
+            }
+            // Too early, the answer is still about the change before.
+            std::thread::sleep(Duration::from_millis(700));
+            for _ in 0..8 {
+                if !desktop::capture().is_some_and(|now| shows_ours(&now)) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            // A slideshow keeps the picture it finds until the next one is due.
+            desktop::next_slide();
+        }
+    }
+
     /// Changes the wallpaper and the look. The wallpaper from before the modes
     /// is saved first, and nothing is changed if that is not possible.
     pub fn dress(&self, mode: &Mode) {
-        let mut saved = self.saved.lock().unwrap();
+        // One change at a time. The modes themselves stay free meanwhile, as
+        // Windows may take seconds and the lights must not wait for it.
+        let _one = self.dressing.lock().unwrap();
+        let (mut original, mut picture, mut original_look) = {
+            let saved = self.saved.lock().unwrap();
+            (
+                saved.original.clone(),
+                saved.picture.clone(),
+                saved.original_look,
+            )
+        };
+        let keep = |original: &Option<Original>, picture: &Option<String>, look| {
+            let mut saved = self.saved.lock().unwrap();
+            saved.original = original.clone();
+            saved.picture = picture.clone();
+            saved.original_look = look;
+            self.store(&saved);
+        };
+
         // Someone who changed the wallpaper by hand has a new one to go back to.
-        let ours = saved.picture.as_deref().is_some_and(desktop::shows);
+        let ours = picture.clone().filter(|path| desktop::shows(path));
         match mode.wallpaper.as_str() {
             "keep" => {}
             "mine" => {
-                if ours && let Some(original) = &saved.original {
-                    desktop::restore(original);
+                if let (Some(ours), Some(original)) = (&ours, &original) {
+                    Self::put_back(original, ours);
                 }
-                saved.picture = None;
+                picture = None;
             }
             name => {
                 if let Some(path) = self.picture(name) {
-                    if !ours {
+                    if ours.is_none() {
                         let now = desktop::capture();
                         // Never takes a picture of ours for the user's own.
                         let mixed = now.as_ref().is_some_and(|now| self.has_ours(now));
-                        if !(mixed && saved.original.is_some()) {
-                            saved.original = now;
+                        if !(mixed && original.is_some()) {
+                            original = now;
                         }
                     }
-                    if saved.original.is_some() {
-                        saved.picture = Some(path.clone());
-                        self.store(&saved);
+                    if original.is_some() {
+                        picture = Some(path.clone());
+                        keep(&original, &picture, original_look);
                         self.put(&path);
                     }
                 }
@@ -258,18 +303,18 @@ impl Modes {
 
         let wanted = match mode.look {
             Look::Keep => None,
-            Look::Mine => saved.original_look.take(),
+            Look::Mine => original_look.take(),
             Look::Light => Some([true; 2]),
             Look::Dark => Some([false; 2]),
         };
         if let Some(wanted) = wanted {
-            if mode.look != Look::Mine && saved.original_look.is_none() {
-                saved.original_look = desktop::look();
+            if mode.look != Look::Mine && original_look.is_none() {
+                original_look = desktop::look();
             }
-            self.store(&saved);
+            keep(&original, &picture, original_look);
             desktop::set_look(wanted);
         }
-        self.store(&saved);
+        keep(&original, &picture, original_look);
     }
 }
 
@@ -402,11 +447,14 @@ mod tests {
         println!("after: {after:?}");
         assert_eq!(before.1, after.1);
         assert_eq!(before.0.slideshow, after.0.slideshow);
+        assert!(
+            !modes.has_ours(&after.0),
+            "a picture of ours is still there"
+        );
         if before.0.slideshow.is_empty() {
             // A fresh Windows names no picture, and then finds its own.
             let named = before.0.pictures.iter().any(|(_, path)| !path.is_empty());
             assert!(!named || before.0 == after.0);
-            assert!(!modes.has_ours(&after.0));
         } else {
             assert_eq!(before.0.tick, after.0.tick);
             assert_eq!(before.0.shuffle, after.0.shuffle);

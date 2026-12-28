@@ -50,6 +50,9 @@ pub fn restore(original: &Original) {
     }
 }
 
+/// A Mac shows its own slideshow again by itself.
+pub fn next_slide() {}
+
 pub fn set_picture(path: &str) -> bool {
     script(
         &[
