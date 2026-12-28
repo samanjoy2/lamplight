@@ -89,20 +89,8 @@ export function Settings() {
     );
   }
 
-  // Windows turns the glass into plain grey while another window is in use.
-  const [focused, setFocused] = useState(true);
-  useEffect(() => {
-    const update = () => setFocused(document.hasFocus());
-    window.addEventListener("focus", update);
-    window.addEventListener("blur", update);
-    return () => {
-      window.removeEventListener("focus", update);
-      window.removeEventListener("blur", update);
-    };
-  }, []);
-
   return (
-    <main className="settings" data-focused={focused}>
+    <main className="settings">
       <header className="titlebar" data-tauri-drag-region>
         <span data-tauri-drag-region>Lamplight</span>
         {!isMac && (

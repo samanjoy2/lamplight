@@ -51,13 +51,17 @@ async fn refresh_device(home: Shared<'_>, id: String) -> Result<(), ()> {
 }
 
 #[tauri::command]
-async fn set_brightness(home: Shared<'_>, id: String, value: u8) -> Result<(), ()> {
+async fn set_brightness(app: AppHandle, home: Shared<'_>, id: String, value: u8) -> Result<(), ()> {
+    lights_changed(&app, Some(value));
     home.run(&id, Action::Brightness(value)).await;
     Ok(())
 }
 
 #[tauri::command]
-async fn set_power(home: Shared<'_>, id: String, on: bool) -> Result<(), ()> {
+async fn set_power(app: AppHandle, home: Shared<'_>, id: String, on: bool) -> Result<(), ()> {
+    if !is_plug(&home, &id) {
+        lights_changed(&app, (!on).then_some(0));
+    }
     home.run(&id, Action::Power(on)).await;
     Ok(())
 }
@@ -93,6 +97,30 @@ fn screens(screens: tauri::State<'_, Arc<Screens>>) -> Vec<Screen> {
     screens.snapshot()
 }
 
+/// Takes the mark off the mode that is on when its lights are changed by hand.
+/// Without a level the light is only switched on.
+fn lights_changed(app: &AppHandle, level: Option<u8>) {
+    mode_changed(app, |mode| {
+        mode.lights.is_some_and(|set| match level {
+            Some(level) => set != level,
+            None => set == 0,
+        })
+    });
+}
+
+fn mode_changed(app: &AppHandle, differs: impl Fn(&Mode) -> bool) {
+    if app.state::<Arc<Modes>>().end_if(differs) {
+        modes_changed(app);
+    }
+}
+
+fn is_plug(home: &Home, id: &str) -> bool {
+    let devices = home.snapshot().devices;
+    devices
+        .iter()
+        .any(|view| view.device.id == id && !is_light(view))
+}
+
 /// Runs work that waits for a monitor or the desktop off the async threads.
 async fn blocking(work: impl FnOnce() + Send + 'static) {
     let _ = tauri::async_runtime::spawn_blocking(work).await;
@@ -108,10 +136,12 @@ async fn refresh_screens(screens: tauri::State<'_, Arc<Screens>>) -> Result<(), 
 
 #[tauri::command]
 async fn set_screen(
+    app: AppHandle,
     screens: tauri::State<'_, Arc<Screens>>,
     id: String,
     value: u8,
 ) -> Result<(), ()> {
+    mode_changed(&app, |mode| mode.screens.is_some_and(|set| set != value));
     let screens = screens.inner().clone();
     blocking(move || screens.set(Some(&id), value)).await;
     Ok(())
@@ -297,6 +327,11 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 },
             };
             let app = app.clone();
+            let level = match action {
+                Action::Brightness(level) => level,
+                _ => 0,
+            };
+            lights_changed(&app, Some(level));
             tauri::async_runtime::spawn(async move {
                 let home = app.state::<Arc<Home>>().inner().clone();
                 home.run_all(action, is_light).await;
@@ -346,7 +381,16 @@ fn main() {
                 let _ = emitter.emit("screens", list);
             }));
             app.manage(screens.clone());
-            tauri::async_runtime::spawn_blocking(move || screens.refresh());
+            let owner = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                screens.refresh();
+                // A darkened picture is bright again after a restart.
+                let now = screens.snapshot();
+                mode_changed(&owner, |mode| {
+                    mode.screens
+                        .is_some_and(|set| now.iter().any(|screen| screen.brightness != set))
+                });
+            });
             build_tray(app)?;
             if let Some(panel) = app.get_webview_window(windows::PANEL) {
                 windows::finish_edges(&panel);

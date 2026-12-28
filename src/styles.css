@@ -23,6 +23,17 @@
   background: var(--bg);
   color-scheme: dark;
 }
+/* Windows backs its glass with flat light grey at times, so there the windows
+   paint their own: near black, with a little blue and plum in it. */
+.windows {
+  --glass: 0.88;
+  --bg:
+    radial-gradient(circle at 0 0, rgb(38 52 84 / var(--glass)), transparent 62%),
+    radial-gradient(circle at 100% 25%, rgb(58 34 66 / var(--glass)), transparent 58%), rgb(17 17 23 / var(--glass));
+}
+.windows.settings-window {
+  --glass: 1;
+}
 /* A Mac window without a title bar has no round corners of its own. */
 .mac.panel-window {
   height: 100%;
@@ -399,17 +410,13 @@ input[role="switch"]:checked::before {
 }
 
 /* ---------- Settings window ---------- */
-.settings-window {
+.mac.settings-window {
   --bg: rgba(20, 20, 26, 0.55);
 }
 .settings {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  transition: background 200ms;
-}
-.windows .settings[data-focused="false"] {
-  background: rgba(20, 20, 26, 0.6);
 }
 .titlebar {
   flex: none;

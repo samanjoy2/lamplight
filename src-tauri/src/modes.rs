@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -44,6 +45,16 @@ pub struct Mode {
     /// "keep", "mine", the name of a built-in picture, or the path of one.
     pub wallpaper: String,
     pub look: Look,
+}
+
+impl Mode {
+    /// Whether both do the same, whatever they are called.
+    fn does_the_same(&self, other: &Self) -> bool {
+        self.lights == other.lights
+            && self.screens == other.screens
+            && self.wallpaper == other.wallpaper
+            && self.look == other.look
+    }
 }
 
 const BUILT_IN: [(&str, &[u8]); 3] = [
@@ -126,14 +137,35 @@ impl Modes {
         }
     }
 
-    /// Adds the mode, or replaces the one with the same id.
+    /// Adds the mode, or replaces the one with the same id. The mode that is on
+    /// is no longer on once it would do something else.
     pub fn save(&self, mode: Mode) {
         let mut saved = self.saved.lock().unwrap();
-        match saved.modes.iter_mut().find(|old| old.id == mode.id) {
-            Some(old) => *old = mode,
+        match saved.modes.iter().position(|old| old.id == mode.id) {
+            Some(index) => {
+                if !saved.modes[index].does_the_same(&mode) {
+                    saved.active.take_if(|active| *active == mode.id);
+                }
+                saved.modes[index] = mode;
+            }
             None => saved.modes.push(mode),
         }
         self.store(&saved);
+    }
+
+    /// Ends the mode that is on if `differs` says that things are no longer
+    /// the way it set them. Returns whether it ended.
+    pub fn end_if(&self, differs: impl Fn(&Mode) -> bool) -> bool {
+        let mut saved = self.saved.lock().unwrap();
+        let ended = saved
+            .modes
+            .iter()
+            .any(|mode| saved.active.as_ref() == Some(&mode.id) && differs(mode));
+        if ended {
+            saved.active = None;
+            self.store(&saved);
+        }
+        ended
     }
 
     pub fn remove(&self, id: &str) {
@@ -169,6 +201,28 @@ impl Modes {
         path.is_file().then(|| path.to_string_lossy().into_owned())
     }
 
+    fn has_ours(&self, now: &Original) -> bool {
+        let folder = self.folder.join("wallpapers");
+        now.pictures
+            .iter()
+            .any(|(_, picture)| PathBuf::from(picture).starts_with(&folder))
+    }
+
+    /// Returns when the picture is on the desktop. The system changes it a
+    /// moment after it was asked to, and forgets a change that came too soon
+    /// after another.
+    fn put(&self, path: &str) {
+        for _ in 0..3 {
+            desktop::set_picture(path);
+            for _ in 0..15 {
+                if desktop::shows(path) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    }
+
     /// Changes the wallpaper and the look. The wallpaper from before the modes
     /// is saved first, and nothing is changed if that is not possible.
     pub fn dress(&self, mode: &Mode) {
@@ -186,12 +240,17 @@ impl Modes {
             name => {
                 if let Some(path) = self.picture(name) {
                     if !ours {
-                        saved.original = desktop::capture();
+                        let now = desktop::capture();
+                        // Never takes a picture of ours for the user's own.
+                        let mixed = now.as_ref().is_some_and(|now| self.has_ours(now));
+                        if !(mixed && saved.original.is_some()) {
+                            saved.original = now;
+                        }
                     }
                     if saved.original.is_some() {
                         saved.picture = Some(path.clone());
                         self.store(&saved);
-                        desktop::set_picture(&path);
+                        self.put(&path);
                     }
                 }
             }
@@ -231,6 +290,10 @@ mod tests {
         night.name = "Sleep".into();
         night.lights = None;
         modes.save(night.clone());
+        assert_eq!(modes.view().active, None, "it does something else now");
+        modes.choose("night");
+        night.icon = "star".into();
+        modes.save(night.clone());
         modes.save(Mode {
             id: "new".into(),
             ..night.clone()
@@ -248,6 +311,18 @@ mod tests {
     }
 
     #[test]
+    fn a_change_by_hand_ends_the_mode() {
+        let modes = modes("ends");
+        assert!(!modes.end_if(|_| true), "no mode is on");
+        modes.choose("night");
+        assert!(!modes.end_if(|mode| mode.lights.is_some_and(|level| level != 1)));
+        assert_eq!(modes.view().active.as_deref(), Some("night"));
+        assert!(modes.end_if(|mode| mode.lights.is_some_and(|level| level != 50)));
+        assert_eq!(modes.view().active, None);
+        let _ = fs::remove_dir_all(&modes.folder);
+    }
+
+    #[test]
     fn a_missing_picture_changes_nothing() {
         let modes = modes("missing");
         assert_eq!(modes.picture("C:/no/such/picture.jpg"), None);
@@ -260,8 +335,12 @@ mod tests {
     fn reads_the_desktop() {
         let now = desktop::capture().expect("a wallpaper");
         println!(
-            "pictures: {}, slideshow sources: {}, shuffle: {}, tick: {}, look: {:?}",
+            "pictures: {} ({} from Lamplight), slideshow sources: {}, shuffle: {}, tick: {}, look: {:?}",
             now.pictures.len(),
+            now.pictures
+                .iter()
+                .filter(|(_, path)| path.contains("lamplight"))
+                .count(),
             now.slideshow.len(),
             now.shuffle,
             now.tick,
@@ -282,16 +361,29 @@ mod tests {
     #[test]
     #[ignore = "changes the real wallpaper"]
     fn a_slideshow_comes_back() {
-        desktop::restore(&Original {
-            slideshow: vec![r"C:\Windows\Web\Wallpaper".into()],
-            shuffle: true,
-            tick: 1_800_000,
-            position: 4,
-            pictures: Vec::new(),
+        // A whole folder, then a few chosen pictures.
+        let folder = std::env::temp_dir().join("lamplight-own-pictures");
+        fs::create_dir_all(&folder).unwrap();
+        let chosen = BUILT_IN.map(|(name, bytes)| {
+            let path = folder.join(format!("my-{name}.jpg"));
+            fs::write(&path, bytes).unwrap();
+            path.to_string_lossy().into_owned()
         });
-        std::thread::sleep(std::time::Duration::from_secs(2));
-        assert!(!desktop::capture().unwrap().slideshow.is_empty());
-        there_and_back();
+        for (slideshow, shuffle) in [
+            (vec![r"C:\Windows\Web\Wallpaper".to_string()], true),
+            (chosen.to_vec(), false),
+        ] {
+            desktop::restore(&Original {
+                slideshow,
+                shuffle,
+                tick: 1_800_000,
+                position: 4,
+                pictures: Vec::new(),
+            });
+            std::thread::sleep(Duration::from_secs(3));
+            assert!(!desktop::capture().unwrap().slideshow.is_empty());
+            there_and_back();
+        }
     }
 
     fn there_and_back() {
@@ -305,13 +397,16 @@ mod tests {
             assert_eq!(desktop::look(), Some([false; 2]));
         }
         modes.dress(&modes.choose("day").unwrap());
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        std::thread::sleep(Duration::from_secs(3));
         let after = (desktop::capture().unwrap(), desktop::look());
         println!("after: {after:?}");
         assert_eq!(before.1, after.1);
         assert_eq!(before.0.slideshow, after.0.slideshow);
         if before.0.slideshow.is_empty() {
-            assert_eq!(before.0, after.0);
+            // A fresh Windows names no picture, and then finds its own.
+            let named = before.0.pictures.iter().any(|(_, path)| !path.is_empty());
+            assert!(!named || before.0 == after.0);
+            assert!(!modes.has_ours(&after.0));
         } else {
             assert_eq!(before.0.tick, after.0.tick);
             assert_eq!(before.0.shuffle, after.0.shuffle);

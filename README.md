@@ -58,7 +58,7 @@ Get the newest version from the [latest release](https://github.com/samanjoy2/la
 | **Change all lights at once** | Right-click the icon to set every light together or turn them all off. Plugs are left alone. |
 | **Use the keyboard** | With the panel open, pick a level, switch the device or close the panel without the mouse. |
 | **Start with your computer** | Turn it on once and Lamplight is waiting whenever you sign in. |
-| **Enjoy looking at it** | Clear glass that lets your wallpaper through, slim sliders and smooth motion. It respects your system's reduced motion setting. |
+| **Enjoy looking at it** | Dark glass, slim sliders and smooth motion. It respects your system's reduced motion setting. |
 
 ## Screenshots
 

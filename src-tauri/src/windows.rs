@@ -3,6 +3,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "macos")]
 use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Rect, WebviewUrl, WebviewWindow,
@@ -163,11 +164,6 @@ pub fn show_settings(app: &AppHandle, add: bool) {
             return;
         }
         let page = if add { "index.html#add" } else { "index.html" };
-        // The desktop shows through both, softly blurred.
-        let glass = EffectsBuilder::new()
-            .effects([Effect::Acrylic, Effect::Popover])
-            .state(EffectState::Active)
-            .build();
         let window = WebviewWindowBuilder::new(&app, SETTINGS, WebviewUrl::App(page.into()))
             .title("Lamplight settings")
             .inner_size(460.0, 680.0)
@@ -184,10 +180,17 @@ pub fn show_settings(app: &AppHandle, add: bool) {
             .title_bar_style(tauri::TitleBarStyle::Overlay)
             .hidden_title(true);
         if let Ok(window) = window.build() {
-            // In this order, or a light Windows theme makes the glass light.
             let _ = window.set_theme(Some(tauri::Theme::Dark));
             finish_edges(&window);
-            let _ = window.set_effects(glass);
+            // Windows would back a window this large with flat light grey, so
+            // there the page paints its own dark glass.
+            #[cfg(target_os = "macos")]
+            let _ = window.set_effects(
+                EffectsBuilder::new()
+                    .effect(Effect::Popover)
+                    .state(EffectState::Active)
+                    .build(),
+            );
             let _ = window.set_focus();
         }
     });
