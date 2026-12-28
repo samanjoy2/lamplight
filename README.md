@@ -89,7 +89,7 @@ Get the newest version from the [latest release](https://github.com/samanjoy2/la
   </tr>
 </table>
 
-The screenshots show the 1.3.0 interface with invented devices, over a sample background. How much of your desktop shows through depends on your system.
+The screenshots show the 1.3.0 interface with invented devices, over a sample background.
 
 ## Getting started
 
