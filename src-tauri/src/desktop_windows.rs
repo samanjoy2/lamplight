@@ -74,7 +74,7 @@ fn read(desktop: &IDesktopWallpaper) -> Result<Original> {
     Ok(original)
 }
 
-/// Puts back what `capture` found.
+/// Puts back the pictures that `capture` found.
 pub fn restore(original: &Original) {
     let _com = Com::start();
     let Ok(desktop) = desktop() else { return };
@@ -83,9 +83,14 @@ pub fn restore(original: &Original) {
         for (monitor, picture) in &original.pictures {
             let _ = desktop.SetWallpaper(&HSTRING::from(monitor), &HSTRING::from(picture));
         }
-        if !original.slideshow.is_empty() {
-            let _ = start_slideshow(&desktop, original);
-        }
+    }
+}
+
+/// Starts the slideshow that `capture` found.
+pub fn start_slides(original: &Original) {
+    let _com = Com::start();
+    if let Ok(desktop) = desktop() {
+        let _ = unsafe { start_slideshow(&desktop, original) };
     }
 }
 

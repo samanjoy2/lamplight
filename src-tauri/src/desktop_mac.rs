@@ -50,7 +50,8 @@ pub fn restore(original: &Original) {
     }
 }
 
-/// A Mac shows its own slideshow again by itself.
+/// Only Windows tells about its slideshow, so a Mac has none to start.
+pub fn start_slides(_: &Original) {}
 pub fn next_slide() {}
 
 pub fn set_picture(path: &str) -> bool {

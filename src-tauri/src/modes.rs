@@ -225,27 +225,38 @@ impl Modes {
         }
     }
 
-    /// Puts the user's own wallpaper back, and returns when `ours` is gone.
+    /// Puts the user's own wallpaper back in place of `ours`. Windows forgets
+    /// the picture if the slideshow starts right after it, so each step waits
+    /// for the one before.
     fn put_back(original: &Original, ours: &str) {
         let shows_ours = |now: &Original| {
             now.pictures
                 .iter()
                 .any(|(_, picture)| picture.eq_ignore_ascii_case(ours))
         };
+        // The user may have had this very picture before.
+        let same = shows_ours(original);
+        let gone = || {
+            for _ in 0..15 {
+                std::thread::sleep(Duration::from_millis(100));
+                if same || !desktop::capture().is_some_and(|now| shows_ours(&now)) {
+                    return true;
+                }
+            }
+            false
+        };
         for _ in 0..3 {
             desktop::restore(original);
-            if shows_ours(original) {
-                return;
+            if gone() {
+                break;
             }
-            // Too early, the answer is still about the change before.
-            std::thread::sleep(Duration::from_millis(700));
-            for _ in 0..8 {
-                if !desktop::capture().is_some_and(|now| shows_ours(&now)) {
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            // A slideshow keeps the picture it finds until the next one is due.
+        }
+        if original.slideshow.is_empty() {
+            return;
+        }
+        desktop::start_slides(original);
+        std::thread::sleep(Duration::from_millis(500));
+        if !gone() {
             desktop::next_slide();
         }
     }
@@ -415,10 +426,13 @@ mod tests {
             path.to_string_lossy().into_owned()
         });
         for (slideshow, shuffle) in [
+            // Has pictures in folders of its own only.
             (vec![r"C:\Windows\Web\Wallpaper".to_string()], true),
+            (vec![r"C:\Windows\Web\Wallpaper\Windows".to_string()], true),
             (chosen.to_vec(), false),
         ] {
-            desktop::restore(&Original {
+            println!("slideshow of {slideshow:?}");
+            desktop::start_slides(&Original {
                 slideshow,
                 shuffle,
                 tick: 1_800_000,
