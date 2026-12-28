@@ -14,6 +14,7 @@
   <a href="https://github.com/samanjoy2/lamplight/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/download-Windows-ffc873?style=flat-square" /></a>
   <a href="https://github.com/samanjoy2/lamplight/releases/latest"><img alt="Download for macOS" src="https://img.shields.io/badge/download-macOS-ffc873?style=flat-square&amp;logo=apple" /></a>
   <a href="https://github.com/samanjoy2/lamplight/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/samanjoy2/lamplight/build.yml?branch=main&amp;style=flat-square" /></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-273e43?style=flat-square" /></a>
 </p>
 
 <p align="center">
@@ -168,8 +169,8 @@ docs/screenshots/           Pictures on this page
 
 When reporting a problem, include your Lamplight version, your device's model and the message you see. Never include your Tapo password.
 
-## Credits
+## Credits and license
 
-Built with [Tauri](https://tauri.app), [React](https://react.dev), [Motion](https://motion.dev) and the [`tapo`](https://github.com/mihai-dinculescu/tapo) crate by Mihai Dinculescu.
+Lamplight is released under the [MIT license](LICENSE). It is built with [Tauri](https://tauri.app), [React](https://react.dev), [Motion](https://motion.dev) and the [`tapo`](https://github.com/mihai-dinculescu/tapo) crate by Mihai Dinculescu.
 
 Lamplight is an independent project. It is not made by or connected to TP-Link. Tapo is a trademark of TP-Link.
