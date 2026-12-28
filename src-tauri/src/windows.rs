@@ -33,11 +33,31 @@ fn panel(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(PANEL)
 }
 
+/// Windows gives a window without a title bar square corners and a light
+/// frame. This asks for the ones that its own menus have.
+pub fn finish_edges(window: &WebviewWindow) {
+    #[cfg(windows)]
+    if let Ok(handle) = window.hwnd() {
+        use ::windows::Win32::Foundation::HWND;
+        use ::windows::Win32::Graphics::Dwm::*;
+        let set = |attribute, value: u32| unsafe {
+            let value = (&raw const value).cast();
+            let _ = DwmSetWindowAttribute(HWND(handle.0), attribute, value, 4);
+        };
+        set(DWMWA_USE_IMMERSIVE_DARK_MODE, 1);
+        set(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND.0 as u32);
+        set(DWMWA_BORDER_COLOR, 0x0045_403E);
+    }
+    #[cfg(not(windows))]
+    let _ = window;
+}
+
 pub fn hide_panel(app: &AppHandle) {
     if let Some(panel) = panel(app)
         && panel.is_visible().unwrap_or(false)
     {
         let _ = panel.hide();
+        let _ = panel.emit("panel-hidden", ());
         *app.state::<PanelState>().hidden_at.lock().unwrap() = Some(Instant::now());
     }
 }
@@ -150,7 +170,7 @@ pub fn show_settings(app: &AppHandle, add: bool) {
             .build();
         let window = WebviewWindowBuilder::new(&app, SETTINGS, WebviewUrl::App(page.into()))
             .title("Lamplight settings")
-            .inner_size(420.0, 660.0)
+            .inner_size(460.0, 680.0)
             .theme(Some(tauri::Theme::Dark))
             .transparent(true)
             .resizable(false)
@@ -166,6 +186,7 @@ pub fn show_settings(app: &AppHandle, add: bool) {
         if let Ok(window) = window.build() {
             // In this order, or a light Windows theme makes the glass light.
             let _ = window.set_theme(Some(tauri::Theme::Dark));
+            finish_edges(&window);
             let _ = window.set_effects(glass);
             let _ = window.set_focus();
         }

@@ -15,6 +15,9 @@ setup=$(ls src-tauri/target/release/bundle/nsis/*.exe)
 MSYS2_ARG_CONV_EXCL='*' "$setup" /S
 app="$(cygpath "$LOCALAPPDATA")/Lamplight/lamplight.exe"
 
+# Clears the desktop, so that the pictures show the glass over the wallpaper.
+powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
+
 # The first start opens the settings.
 "$app" &
 sleep 10

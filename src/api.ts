@@ -22,6 +22,22 @@ export type Home = { email: string | null; devices: Device[] };
 export type Found = { ip: string; mac: string; model: string; kind: Kind };
 export type Account = { email: string; password: string };
 
+/** "builtIn" and "cable" change the real brightness, "overlay" only darkens the picture. */
+export type Screen = { id: string; name: string; method: "builtIn" | "cable" | "overlay"; brightness: number };
+export type Look = "keep" | "mine" | "light" | "dark";
+export type Mode = {
+  id: string;
+  name: string;
+  icon: string;
+  /** 0 is off. Null leaves them as they are. */
+  lights: number | null;
+  screens: number | null;
+  /** "keep", "mine", a built-in picture, or the path of one. */
+  wallpaper: string;
+  look: Look;
+};
+export type Modes = { modes: Mode[]; active: string | null };
+
 export const snapshot = () => invoke<Home>("snapshot");
 export const refresh = () => invoke<void>("refresh");
 export const refreshDevice = (id: string) => invoke<void>("refresh_device", { id });
@@ -32,6 +48,14 @@ export const addDevice = (ip: string, account: Account | null) => invoke<void>("
 export const signIn = (account: Account) => invoke<void>("sign_in", { account });
 export const removeDevice = (id: string) => invoke<void>("remove_device", { id });
 export const signOut = () => invoke<void>("sign_out");
+export const screens = () => invoke<Screen[]>("screens");
+export const refreshScreens = () => invoke<void>("refresh_screens");
+export const setScreen = (id: string, value: number) => invoke<void>("set_screen", { id, value });
+export const modes = () => invoke<Modes>("modes");
+export const applyMode = (id: string) => invoke<void>("apply_mode", { id });
+export const saveMode = (mode: Mode) => invoke<void>("save_mode", { mode });
+export const removeMode = (id: string) => invoke<void>("remove_mode", { id });
+export const choosePicture = () => invoke<string | null>("choose_picture");
 export const openSettings = (add = false) => invoke<void>("open_settings", { add });
 export const closePanel = () => invoke<void>("close_panel");
 export const resizePanel = (height: number) => invoke<void>("resize_panel", { height });

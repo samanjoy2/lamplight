@@ -7,5 +7,7 @@
   <true/>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Lamplight finds and controls your Tapo devices on your own network.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Lamplight changes the wallpaper and the light or dark look when you choose a mode.</string>
 </dict>
 </plist>

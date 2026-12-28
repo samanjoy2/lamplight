@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import type { Device, Home } from "./api";
+import { Latest } from "./latest";
 
 const REFRESH_MS = 10_000;
 /** Reopening the panel this soon shows what it already knows. */
@@ -16,7 +17,7 @@ const preview = (device: Device, command: Command): Device =>
 export function useHome() {
   const [home, setHome] = useState<Home | null>(null);
   /** The newest command of each device that has not been answered yet. */
-  const busy = useRef(new Map<string, Command>());
+  const busy = useRef(new Latest<Command>());
   const heard = useRef(0);
 
   const accept = useCallback((next: Home) => {
@@ -39,16 +40,10 @@ export function useHome() {
             devices: now.devices.map((device) => (device.id === id ? preview(device, command) : device)),
           },
       );
-      const running = busy.current.has(id);
-      busy.current.set(id, command);
-      if (running) return;
-      for (;;) {
-        const next = busy.current.get(id)!;
-        await ("on" in next ? api.setPower(id, next.on) : api.setBrightness(id, next.brightness));
-        if (busy.current.get(id) === next) break;
-      }
-      busy.current.delete(id);
-      accept(await api.snapshot());
+      const last = await busy.current.run(id, command, (next) =>
+        "on" in next ? api.setPower(id, next.on) : api.setBrightness(id, next.brightness),
+      );
+      if (last) accept(await api.snapshot());
     },
     [accept],
   );

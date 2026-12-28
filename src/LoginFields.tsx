@@ -4,7 +4,7 @@ type Props = { account: Account; onChange: (account: Account) => void };
 
 export const LoginFields = ({ account, onChange }: Props) => (
   <>
-    <label>
+    <label className="field">
       Tapo email
       <input
         type="email"
@@ -14,7 +14,7 @@ export const LoginFields = ({ account, onChange }: Props) => (
         required
       />
     </label>
-    <label>
+    <label className="field">
       Tapo password
       <input
         type="password"

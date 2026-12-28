@@ -1,33 +1,27 @@
-/* Glass: the system blurs the desktop behind the window, --bg tints it dark
-   enough to read on, and cards and controls are thinner or thicker sheets of
-   light on top. The one accent is the bulb's own warm white. */
+/* Glass, after the Mac's Control Center. The system blurs the desktop behind
+   the window, and it stays visible: the slabs on top are barely lighter and are
+   held by a thin bright edge. White means on. The only colours are the small
+   symbols inside a white button. */
 :root {
-  --bg: rgba(24, 24, 30, 0.56);
-  --card: rgba(255, 255, 255, 0.075);
-  --control: rgba(255, 255, 255, 0.11);
-  --hover: rgba(255, 255, 255, 0.18);
-  --line: rgba(255, 255, 255, 0.1);
-  /* Light catching the upper edge of a sheet. */
-  --edge: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.13);
-  --glow: linear-gradient(180deg, #ffe2b0, #ffc873);
-  --bounce: cubic-bezier(0.34, 1.45, 0.5, 1);
-  --text: rgba(255, 255, 255, 0.94);
-  --soft: rgba(240, 240, 250, 0.72);
-  --light: #ffd28c;
-  --ink: #2a1c08;
+  --bg: rgba(20, 20, 26, 0.34);
+  --slab: rgba(255, 255, 255, 0.075);
+  --control: rgba(255, 255, 255, 0.13);
+  --hover: rgba(255, 255, 255, 0.2);
+  --line: rgba(255, 255, 255, 0.09);
+  --edge:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16), inset 0 1px 0.5px rgba(255, 255, 255, 0.2),
+    inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.1);
+  --text: #fff;
+  --soft: rgba(255, 255, 255, 0.68);
+  --ink: #1b1b20;
   font:
-    14px/1.45 "Segoe UI Variable Text",
+    13px/1.35 "Segoe UI Variable Text",
     "Segoe UI",
     system-ui,
     sans-serif;
   color: var(--text);
   background: var(--bg);
   color-scheme: dark;
-}
-/* Windows swaps the blur for a plain, sometimes light, grey when a window is
-   not in use or transparency is turned off, so the tint has to be stronger. */
-.windows {
-  --bg: rgba(24, 24, 30, 0.72);
 }
 /* A Mac window without a title bar has no round corners of its own. */
 .mac.panel-window {
@@ -49,20 +43,26 @@ input {
   color: inherit;
 }
 button {
+  padding: 0;
   border: 0;
   background: none;
+  transition:
+    background 160ms,
+    color 160ms,
+    opacity 160ms;
 }
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.45;
 }
 h1 {
   font:
-    600 20px/1.3 "Segoe UI Variable Display",
+    600 18px/1.3 "Segoe UI Variable Display",
     "Segoe UI",
+    system-ui,
     sans-serif;
 }
 h2 {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 b {
@@ -72,48 +72,58 @@ small {
   color: var(--soft);
   font-size: 12px;
 }
+svg {
+  flex: none;
+}
 :focus-visible {
-  outline: 2px solid var(--light);
+  outline: 2px solid #fff;
   outline-offset: 2px;
 }
 
-/* ---------- Devices, in both windows ---------- */
-.card {
-  border-radius: 16px;
-  background: var(--card);
+/* ---------- Parts of both windows ---------- */
+.slab {
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: var(--slab);
   box-shadow: var(--edge);
 }
-.tile {
+.round {
   flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
   background: var(--control);
-  color: var(--soft);
   transition:
-    background 180ms,
-    color 180ms;
+    background 200ms,
+    color 200ms;
 }
-.tile span {
-  display: grid;
+button.round:hover:not(:disabled) {
+  background: var(--hover);
 }
-.tile[data-lit="true"] {
-  background: var(--glow);
-  box-shadow: 0 2px 14px rgba(255, 200, 115, 0.38);
-  color: var(--ink);
+.round.on,
+.round[aria-checked="true"],
+.round[aria-checked="true"]:hover:not(:disabled) {
+  background: #fff;
+  color: #ef8e00;
 }
+.line,
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
 }
-.row > span:not(.tile),
-.who > span:not(.tile) {
+.name {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+.name b,
+.name small,
 .row b,
 .row span small {
   display: block;
@@ -121,67 +131,39 @@ small {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* ---------- Panel at the tray icon ---------- */
-.panel {
-  height: 100vh;
-  overflow: hidden auto;
-  scrollbar-width: thin;
-}
-.stage {
-  transform-origin: 50% 100%;
-}
-.mac .stage {
-  transform-origin: 50% 0;
-}
-.content {
-  display: grid;
-  gap: 8px;
-  padding: 12px 12px 6px;
-}
-.device {
-  padding: 10px 12px 10px 10px;
-}
-.who {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0;
-  border-radius: 11px;
-  text-align: left;
-}
-.who small {
+.value {
+  color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
-
-/* The bar is the slider: drag or click anywhere on it. */
-.bar {
+.slider {
+  margin-top: 5px;
+}
+/* Taller than it looks, so that it is easy to hit. */
+.track {
   position: relative;
-  height: 44px;
-  margin-top: 12px;
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--control);
+  height: 24px;
 }
-.bar:has(:focus-visible) {
-  outline: 2px solid var(--light);
-  outline-offset: 2px;
-}
+.track::before,
 .fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--glow);
-}
-/* A grip, so that the lit part reads as something to drag. */
-.fill::after {
   content: "";
   position: absolute;
-  inset: 12px 7px 12px auto;
-  width: 4px;
-  border-radius: 2px;
-  background: #2a1c0880;
+  inset: 8px 0;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  transition: inset 160ms;
+}
+.fill {
+  right: auto;
+  background: #fff;
+}
+.track:hover::before,
+.track:hover .fill {
+  inset-block: 7px;
+  border-radius: 5px;
+}
+.track:has(:focus-visible)::before {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
 }
 input[type="range"] {
   position: absolute;
@@ -195,115 +177,187 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 1px;
-  height: 44px;
+  height: 24px;
 }
-.presets {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-  margin-top: 8px;
+/* Each number stands under its own place on the slider. */
+.marks {
+  position: relative;
+  height: 24px;
+  margin-top: -1px;
+}
+.marks button {
+  position: absolute;
+  height: 24px;
+  min-width: 38px;
+  border-radius: 7px;
+  color: var(--soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  translate: -50%;
+}
+.marks button:first-child {
+  min-width: 24px;
+  text-align: left;
+  translate: 0;
+}
+.marks button:last-child {
+  text-align: right;
+  translate: -100%;
+}
+.marks button:hover,
+.marks button[aria-pressed="true"] {
+  color: #fff;
+}
+.marks button[aria-pressed="true"] {
+  font-weight: 700;
 }
 .fold {
   overflow: hidden;
 }
-/* Room for the focus rings, which the fold would cut off. */
-.device .fold {
-  margin: 0 -3px -3px;
-  padding: 0 3px 3px;
+.why {
+  padding-top: 10px;
+  color: var(--soft);
 }
-.presets button {
-  position: relative;
-  height: 36px;
-  padding: 0;
-  border-radius: 10px;
-  background: var(--control);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+
+/* ---------- Panel at the tray icon ---------- */
+.panel {
+  height: 100vh;
+  overflow: hidden;
 }
-.presets button:hover {
+/* Only a list that is really too long scrolls, or a bar would flash up while
+   the window is still growing. */
+.panel[data-long="true"] {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hover) transparent;
+}
+.content {
+  display: grid;
+  gap: 10px;
+  padding: 12px 12px 6px;
+}
+.modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 4px;
+  padding: 13px 8px 10px;
+}
+.modes button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  color: var(--soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modes .round {
+  width: 44px;
+  height: 44px;
+  color: #fff;
+}
+.modes button:hover .round {
   background: var(--hover);
 }
-.presets button[aria-pressed="true"] {
-  color: var(--ink);
+.modes button[aria-pressed="true"] {
+  color: #fff;
 }
-/* The highlight, which slides from one level to the next. */
-.presets i {
-  position: absolute;
-  inset: 0;
-  border-radius: 10px;
-  background: var(--glow);
-  box-shadow: 0 2px 10px rgba(255, 200, 115, 0.3);
+.modes button[aria-pressed="true"] .round {
+  background: #fff;
+  color: #6a4df0;
 }
-.presets span {
-  position: relative;
+.modes [data-mode="day"][aria-pressed="true"] .round {
+  color: #ef8e00;
 }
-.trouble,
-.empty p {
-  margin-top: 10px;
-  color: var(--soft);
-  font-size: 13px;
+.modes [data-mode="work"][aria-pressed="true"] .round {
+  color: #0a7f86;
 }
-.trouble button {
-  margin-top: 10px;
+.modes [data-mode="movie"][aria-pressed="true"] .round {
+  color: #d92b58;
 }
-.empty {
-  padding: 16px;
+.modes [data-mode="night"][aria-pressed="true"] .round {
+  color: #4a4fd8;
 }
-.empty p {
-  margin-top: 4px;
+.modes [data-mode="read"][aria-pressed="true"] .round {
+  color: #9a5a22;
+}
+.modes [data-mode="game"][aria-pressed="true"] .round {
+  color: #1f8a3b;
+}
+.screens {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+.screen .slider {
+  margin-top: 1px;
+}
+.plugs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+/* Fills the row when it is alone in it, or has more to say. */
+.plugs > :last-child:nth-child(odd),
+.plugs > .slab:not(.tile) {
+  grid-column: 1 / -1;
+}
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .panel footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-top: -6px;
+}
+.panel footer .quiet {
+  margin-right: auto;
 }
 
 /* ---------- Shared controls ---------- */
 .icon {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
   color: var(--soft);
 }
 .quiet {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: 32px;
   padding: 0 10px;
-  border-radius: 9px;
+  border-radius: 16px;
   color: var(--soft);
-  font-size: 13px;
-  font-weight: 600;
 }
 .icon:hover,
 .quiet:hover:not(:disabled) {
   background: var(--control);
-  color: var(--text);
+  color: #fff;
 }
 .primary,
 .secondary {
   flex: none;
-  padding: 8px 16px;
-  border-radius: 9px;
-  font-size: 13px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
   font-weight: 600;
-  transition: scale 260ms var(--bounce);
 }
 .primary {
-  background: var(--glow);
+  background: #fff;
   color: var(--ink);
 }
 .primary:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.primary:active:not(:disabled),
-.secondary:active:not(:disabled) {
-  scale: 0.96;
+  background: #e4e4ea;
 }
 .secondary {
   background: var(--control);
@@ -311,15 +365,19 @@ input[type="range"]::-webkit-slider-thumb {
 .secondary:hover:not(:disabled) {
   background: var(--hover);
 }
+.danger {
+  align-self: flex-start;
+  color: #ffb1a4;
+}
 input[role="switch"] {
   flex: none;
-  width: 44px;
-  height: 26px;
-  padding: 3px;
+  width: 40px;
+  height: 24px;
+  padding: 2px;
   appearance: none;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.24);
-  transition: background 220ms;
+  border-radius: 12px;
+  background: var(--hover);
+  transition: background 200ms;
 }
 input[role="switch"]::before {
   content: "";
@@ -328,31 +386,30 @@ input[role="switch"]::before {
   height: 20px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transition:
-    translate 320ms var(--bounce),
-    width 180ms ease-out;
+    translate 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background 200ms;
 }
 input[role="switch"]:checked {
-  background: var(--glow);
+  background: #fff;
 }
 input[role="switch"]:checked::before {
-  background: #fff;
-  translate: 18px;
-}
-/* The knob stretches while pressed, as on a Mac. */
-input[role="switch"]:active::before {
-  width: 24px;
-}
-input[role="switch"]:checked:active::before {
-  translate: 14px;
+  background: var(--ink);
+  translate: 16px;
 }
 
 /* ---------- Settings window ---------- */
+.settings-window {
+  --bg: rgba(20, 20, 26, 0.55);
+}
 .settings {
   height: 100vh;
   display: flex;
   flex-direction: column;
+  transition: background 200ms;
+}
+.windows .settings[data-focused="false"] {
+  background: rgba(20, 20, 26, 0.6);
 }
 .titlebar {
   flex: none;
@@ -376,12 +433,14 @@ input[role="switch"]:checked:active::before {
   place-items: center;
   width: 44px;
   height: 100%;
-  padding: 0;
   color: var(--soft);
 }
 .window:hover {
   background: var(--control);
-  color: var(--text);
+  color: #fff;
+}
+.window[aria-label="Close"]:hover {
+  background: #c42b1c;
 }
 .window:focus-visible {
   outline-offset: -3px;
@@ -395,75 +454,203 @@ input[role="switch"]:checked:active::before {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  padding: 8px 20px 20px;
+  gap: 12px;
+  min-width: 0;
+  padding: 4px 20px 20px;
   overflow: hidden auto;
   scrollbar-width: thin;
+  scrollbar-color: var(--hover) transparent;
 }
 .page > * {
   flex: none;
+}
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border-radius: 17px;
+  background: var(--slab);
+  box-shadow: var(--edge);
+}
+.tabs button {
+  position: relative;
+  height: 28px;
+  border-radius: 14px;
+  color: var(--soft);
+  font-weight: 600;
+}
+.tabs button:hover {
+  color: #fff;
+}
+.tabs button[aria-pressed="true"],
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+}
+/* The highlight, which slides from one choice to the next. */
+.tabs i {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: #fff;
+}
+.tabs span {
+  position: relative;
+}
+.slab .tabs {
+  margin-top: 12px;
+  background: var(--control);
+  box-shadow: none;
 }
 .heading,
 .section {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
-.section {
-  justify-content: space-between;
-  margin: 0 -10px -6px 0;
+.heading h1 {
+  flex: 1;
 }
 .heading .icon {
   margin-left: -8px;
 }
+.section {
+  justify-content: space-between;
+  min-height: 32px;
+  margin: 4px -8px -8px 4px;
+}
 .hint {
-  margin-top: -8px;
+  padding: 0 4px;
   color: var(--soft);
-  font-size: 13px;
+  font-size: 12.5px;
+}
+.heading + .hint {
+  margin-top: -8px;
+  padding: 0;
+}
+.row > span:not(.round) {
+  flex: 1;
+  min-width: 0;
+}
+.list {
+  padding: 0;
+  overflow: hidden;
 }
 .list .row {
-  margin: 0 14px;
-  padding: 12px 0;
+  position: relative;
+  width: 100%;
+  padding: 11px 14px;
+  text-align: left;
 }
-.list .row + .row,
-.list .fold + .fold .row {
-  border-top: 1px solid var(--line);
+button.row:hover {
+  background: var(--slab);
+}
+button.row > svg {
+  color: var(--soft);
+}
+.list .row + .row::before,
+.list .fold + .fold .row::before {
+  content: "";
+  position: absolute;
+  inset: 0 14px auto 59px;
+  height: 1px;
+  background: var(--line);
 }
 .none {
-  padding: 18px 14px;
+  padding: 16px;
   color: var(--soft);
-  font-size: 13px;
 }
 .done {
   padding-right: 4px;
 }
-form > label {
+.rename {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 17px;
+  outline-offset: 0;
+  background: var(--control);
+  font-size: 14px;
+  font-weight: 600;
+}
+.icons {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.icons button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--control);
+}
+.icons button:hover {
+  background: var(--hover);
+}
+.icons button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--ink);
+}
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.pictures button {
   display: grid;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
+  min-width: 0;
+  border-radius: 12px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.pictures img,
+.picture {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  background: var(--control);
+  object-fit: cover;
+}
+.pictures button:hover,
+.pictures button[aria-pressed="true"] {
+  color: #fff;
+}
+.pictures button[aria-pressed="true"] :is(img, .picture) {
+  box-shadow: 0 0 0 2px #fff;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 12px;
 }
 .inline {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
-form > label input {
+.field input {
   width: 100%;
   min-width: 0;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--card);
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 18px;
+  outline-offset: 0;
+  background: var(--control);
+  color: #fff;
   font-size: 14px;
-  font-weight: 400;
 }
-form > label input:focus {
-  border-color: var(--light);
-  outline: none;
-}
-form > label input::placeholder {
-  color: rgba(235, 235, 245, 0.5);
+.field input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
 }
 .signin {
   display: grid;
@@ -473,8 +660,7 @@ form > label input::placeholder {
   justify-self: start;
 }
 .error {
-  color: #ffa08f;
-  font-size: 13px;
+  color: #ffb1a4;
 }
 .detail {
   max-height: 54px;
@@ -484,11 +670,6 @@ form > label input::placeholder {
   font-size: 11px;
   overflow-wrap: anywhere;
   user-select: text;
-}
-.fine {
-  margin-top: auto;
-  color: var(--soft);
-  font-size: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {

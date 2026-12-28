@@ -9,7 +9,7 @@ import { words } from "./platform";
 import { settle } from "./springs";
 import { Trouble } from "./Trouble";
 
-type Props = { home: Home; onDone?: () => void };
+type Props = { home: Home; onDone: () => void };
 
 /** Finds devices on the network and adds the ones the user picks. */
 export function AddDevice({ home, onDone }: Props) {
@@ -56,11 +56,9 @@ export function AddDevice({ home, onDone }: Props) {
   return (
     <form className="page" onSubmit={submit}>
       <div className="heading">
-        {onDone && (
-          <button type="button" className="icon" aria-label="Back" onClick={onDone}>
-            <BackIcon />
-          </button>
-        )}
+        <button type="button" className="icon" aria-label="Back" onClick={onDone}>
+          <BackIcon />
+        </button>
         <h1>Add a device</h1>
       </div>
 
@@ -77,7 +75,7 @@ export function AddDevice({ home, onDone }: Props) {
           {searching ? "Searching…" : "Search again"}
         </button>
       </div>
-      <div className="card list">
+      <div className="slab list">
         {found.map((device) => (
           <motion.div
             className="row"
@@ -86,7 +84,9 @@ export function AddDevice({ home, onDone }: Props) {
             animate={{ opacity: 1, y: 0 }}
             transition={settle}
           >
-            <DeviceIcon kind={device.kind} />
+            <span className="round">
+              <DeviceIcon kind={device.kind} />
+            </span>
             <span>
               <b>{api.TYPES[device.kind]}</b>
               <small>
@@ -108,7 +108,7 @@ export function AddDevice({ home, onDone }: Props) {
       </div>
       {failure && <Trouble failure={failure} />}
 
-      <label>
+      <label className="field">
         Or type its address
         <span className="inline">
           <input

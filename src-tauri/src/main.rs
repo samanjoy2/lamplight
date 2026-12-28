@@ -1,8 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg_attr(windows, path = "desktop_windows.rs")]
+#[cfg_attr(target_os = "macos", path = "desktop_mac.rs")]
+mod desktop;
 mod device;
 mod discovery;
+#[cfg_attr(windows, path = "display_windows.rs")]
+#[cfg_attr(target_os = "macos", path = "display_mac.rs")]
+mod display;
 mod home;
+mod modes;
+mod screens;
 mod store;
 mod windows;
 
@@ -10,11 +18,14 @@ use std::sync::Arc;
 
 use device::{Action, Failure, Kind};
 use home::{Home, Snapshot, View};
+use modes::{Mode, Modes};
+use screens::{Screen, Screens};
 use store::{Account, Store};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_dialog::DialogExt;
 
 /// Passed when Windows starts the app, which then stays in the tray.
 const HIDDEN: &str = "--hidden";
@@ -78,6 +89,100 @@ fn sign_out(home: Shared<'_>) {
 }
 
 #[tauri::command]
+fn screens(screens: tauri::State<'_, Arc<Screens>>) -> Vec<Screen> {
+    screens.snapshot()
+}
+
+/// Runs work that waits for a monitor or the desktop off the async threads.
+async fn blocking(work: impl FnOnce() + Send + 'static) {
+    let _ = tauri::async_runtime::spawn_blocking(work).await;
+}
+
+/// Asks every screen for its brightness. The answer is a `screens` event.
+#[tauri::command]
+async fn refresh_screens(screens: tauri::State<'_, Arc<Screens>>) -> Result<(), ()> {
+    let screens = screens.inner().clone();
+    blocking(move || screens.refresh()).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_screen(
+    screens: tauri::State<'_, Arc<Screens>>,
+    id: String,
+    value: u8,
+) -> Result<(), ()> {
+    let screens = screens.inner().clone();
+    blocking(move || screens.set(Some(&id), value)).await;
+    Ok(())
+}
+
+#[tauri::command]
+fn modes(modes: tauri::State<'_, Arc<Modes>>) -> modes::View {
+    modes.view()
+}
+
+/// Shows the modes as they are now in the windows and the tray menu.
+fn modes_changed(app: &AppHandle) {
+    let _ = app.emit("modes", app.state::<Arc<Modes>>().view());
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id(windows::TRAY), tray_menu(app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+#[tauri::command]
+async fn save_mode(app: AppHandle, mode: Mode) {
+    app.state::<Arc<Modes>>().save(mode);
+    modes_changed(&app);
+}
+
+#[tauri::command]
+async fn remove_mode(app: AppHandle, id: String) {
+    app.state::<Arc<Modes>>().remove(&id);
+    modes_changed(&app);
+}
+
+#[tauri::command]
+async fn apply_mode(app: AppHandle, id: String) {
+    let modes = app.state::<Arc<Modes>>().inner().clone();
+    let Some(mode) = modes.choose(&id) else {
+        return;
+    };
+    modes_changed(&app);
+    let home = app.state::<Arc<Home>>().inner().clone();
+    let screens = app.state::<Arc<Screens>>().inner().clone();
+    let (lights, brightness) = (mode.lights, mode.screens);
+    // All at once, so that a light that is offline holds nothing up.
+    tokio::join!(
+        async {
+            if let Some(level) = lights {
+                home.run_all(level_action(level), is_light).await;
+            }
+        },
+        blocking(move || {
+            if let Some(level) = brightness {
+                screens.set(None, level);
+            }
+        }),
+        blocking(move || modes.dress(&mode)),
+    );
+}
+
+/// Lets the user pick a picture for a mode, and returns its path.
+#[tauri::command]
+async fn choose_picture(app: AppHandle) -> Option<String> {
+    let mut dialog = app
+        .dialog()
+        .file()
+        .add_filter("Pictures", &["jpg", "jpeg", "png", "bmp"]);
+    if let Some(window) = app.get_webview_window(windows::SETTINGS) {
+        dialog = dialog.set_parent(&window);
+    }
+    let path = dialog.blocking_pick_file()?.into_path().ok()?;
+    Some(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
 async fn open_settings(app: AppHandle, add: bool) {
     windows::hide_panel(&app);
     windows::show_settings(&app, add);
@@ -115,8 +220,26 @@ fn is_light(view: &View) -> bool {
     view.device.kind != Kind::Plug
 }
 
-fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+fn level_action(level: u8) -> Action {
+    match level {
+        0 => Action::Power(false),
+        level => Action::Brightness(level),
+    }
+}
+
+/// Marks the ids of modes in the tray menu.
+const MODE: &str = "mode:";
+
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
+    let modes = app.state::<Arc<Modes>>().view().modes;
+    for mode in &modes {
+        let id = format!("{MODE}{}", mode.id);
+        menu.append(&MenuItem::with_id(app, id, &mode.name, true, None::<&str>)?)?;
+    }
+    if !modes.is_empty() {
+        menu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
     for (id, label) in [
         ("100", "All lights 100%"),
         ("75", "All lights 75%"),
@@ -136,7 +259,11 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?)?;
     menu.append(&MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?)?;
+    Ok(menu)
+}
 
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app)?;
     let mut tray = TrayIconBuilder::with_id(windows::TRAY)
         .tooltip("Lamplight")
         .menu(&menu)
@@ -156,6 +283,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .on_menu_event(|app, event| {
+            if let Some(id) = event.id().as_ref().strip_prefix(MODE) {
+                tauri::async_runtime::spawn(apply_mode(app.clone(), id.to_string()));
+                return;
+            }
             let action = match event.id().as_ref() {
                 "settings" => return windows::show_settings(app, false),
                 "quit" => return app.exit(0),
@@ -192,6 +323,7 @@ fn main() {
             MacosLauncher::LaunchAgent,
             Some(vec![HIDDEN]),
         ))
+        .plugin(tauri_plugin_dialog::init())
         .manage(windows::PanelState::default())
         .setup(|app| {
             // In the menu bar only, not in the Dock.
@@ -208,7 +340,17 @@ fn main() {
                 let _ = emitter.emit("home", snapshot);
             }));
             app.manage(home.clone());
+            app.manage(Arc::new(Modes::load(app.path().app_config_dir()?)));
+            let emitter = app.clone();
+            let screens = Arc::new(Screens::new(move |list| {
+                let _ = emitter.emit("screens", list);
+            }));
+            app.manage(screens.clone());
+            tauri::async_runtime::spawn_blocking(move || screens.refresh());
             build_tray(app)?;
+            if let Some(panel) = app.get_webview_window(windows::PANEL) {
+                windows::finish_edges(&panel);
+            }
 
             if home.snapshot().devices.is_empty() {
                 windows::show_settings(app, true);
@@ -246,6 +388,14 @@ fn main() {
             sign_in,
             remove_device,
             sign_out,
+            screens,
+            refresh_screens,
+            set_screen,
+            modes,
+            save_mode,
+            remove_mode,
+            apply_mode,
+            choose_picture,
             open_settings,
             close_panel,
             resize_panel,

@@ -52,6 +52,11 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
+      - name: Try the modes on a real desktop
+        working-directory: src-tauri
+        timeout-minutes: 15
+        run: cargo test -- --include-ignored --nocapture --test-threads=1
+
       # Installs the finished app, starts it, and takes pictures of it.
       - name: Try the installed app
         shell: bash
